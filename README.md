@@ -1,5 +1,7 @@
 # Clearance
 
+**Live Demo:** [https://clearance-desk.onrender.com](https://clearance-desk.onrender.com) *(free Render tier — first request after idle may take ~20–40s to wake)* · **Interactive API Docs:** [https://clearance-desk.onrender.com/docs](https://clearance-desk.onrender.com/docs)
+
 Clearance reads a new-business insurance folder and writes a short underwriting memo: `quote`, `refer`, `decline`, `incomplete`, or `out_of_scope`. **Deterministic Python rules** decide the recommendation and the premium. **The model** supplies cited facts from messy client files and submits a memo that must agree with those rules. **A person** binds the policy.
 
 The people, the documents, and the carrier prices are fictional. Nothing in this repository is a real book of business, a government ID, or a filed rate. SDIP in this project is points inside the window, not the legal Massachusetts worksheet.
