@@ -107,7 +107,8 @@ Invoke-RestMethod -Method Post -Uri "$base/cases/$($triage.case_id)/bind?today=2
 
 - **Automated Test Suite:** Covers REST endpoints, PDF upload extraction, CRM webhook triage, prompt-injection defense, citation verification, 6-carrier rating, bind rules, multi-provider tool calling (Gemini, OpenAI, Ollama, xAI, Fake), observability headers, policy book ledger, and printable memo export.
 - **Evaluation Harness (`10/10` Dossiers):**
-  - Structural & deterministic loop verification: `10/10` across clean quotes, expired licenses, high SDIP referrals, conflicting registrations (`rosa-nguyen`), out-of-scope lines (`homeowners`, `life`), incomplete folders, and adversarial prompt injection (`injection-note`).
+  - `structural: 10/10` — deterministic rule & rating lock across clean quotes, expired licenses, high SDIP referrals, conflicting registrations (`rosa-nguyen`), out-of-scope lines (`homeowners`, `life`), incomplete folders, and adversarial prompt injection (`injection-note`).
+  - `live (qwen2.5:7b via local Ollama): 10/10` — measured end-to-end across all 10 dossiers on a local 7B model driving the real 5-tool loop with temperature `0`.
   - Benchmark any live LLM provider:
     ```powershell
     .\.venv\Scripts\python.exe -m evals.run_eval --live --provider gemini

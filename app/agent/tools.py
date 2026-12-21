@@ -30,7 +30,10 @@ TOOLS = (
                     "items": {
                         "type": "object",
                         "properties": {
-                            "name": {"type": "string"},
+                            "name": {
+                                "type": "string",
+                                "enum": sorted(clearance.FACT_NAMES),
+                            },
                             "value": {"type": "string"},
                             "document_id": {"type": "string"},
                             "quote": {"type": "string"},
@@ -53,7 +56,10 @@ TOOLS = (
         "parameters": {
             "type": "object",
             "properties": {
-                "recommendation": {"type": "string"},
+                "recommendation": {
+                    "type": "string",
+                    "enum": ["quote", "refer", "decline", "incomplete", "out_of_scope"],
+                },
                 "reasons": {"type": "array", "items": {"type": "string"}},
                 "missing": {"type": "array", "items": {"type": "string"}},
                 "conflicts": {"type": "array"},
@@ -104,7 +110,23 @@ def _read_document(conn: sqlite3.Connection, case_id: str, arguments: dict) -> d
 
 def _record_facts(conn: sqlite3.Connection, case_id: str, run_id: str, arguments: dict) -> dict:
     submitted = arguments.get("facts") or []
-    parsed = clearance.checked_facts(conn, case_id, submitted)
+    try:
+        parsed = clearance.checked_facts(conn, case_id, submitted)
+    except ClearanceError as exc:
+        for idx, item in enumerate(submitted):
+            if not isinstance(item, dict):
+                continue
+            try:
+                clearance.checked_facts(conn, case_id, [item])
+            except ClearanceError as item_exc:
+                return {
+                    "error": exc.message,
+                    "failed_index": idx,
+                    "failed_fact": item.get("name"),
+                    "failed_value": item.get("value"),
+                    "hint": f"Fix fact #{idx} ({item.get('name')}={item.get('value')!r}): {item_exc.message} Copy the exact line from that document containing {item.get('value')!r} into quote.",
+                }
+        raise
     clearance.write_facts(conn, case_id, run_id, parsed)
     return {"stored": len(parsed)}
 

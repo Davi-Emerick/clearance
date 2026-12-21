@@ -10,12 +10,13 @@
   <header class="site-header">
     <div class="header-inner">
       <div class="brand-group">
-        <p class="brand">Clearance</p>
+        <button type="button" id="brand-home" class="brand">Clearance</button>
         <p class="brand-note">Personal auto · Deterministic rules + AI intake</p>
       </div>
       <nav class="top-nav" aria-label="Desk navigation">
         <span id="provider-pill" class="provider-pill">Model: fake</span>
-        <button type="button" id="nav-desk" class="nav-btn is-active">Quote Desk</button>
+        <button type="button" id="nav-home" class="nav-btn is-active">Home / New Quote</button>
+        <button type="button" id="nav-current" class="nav-btn" hidden>Current Quote</button>
         <button type="button" id="nav-book" class="nav-btn">Policy Book</button>
       </nav>
     </div>
@@ -27,33 +28,33 @@
     <section id="wizard" class="sheet">
       <p class="kicker">New quote</p>
       <h1>Get an auto quote</h1>
-      <p class="lede">Tell us about the driver and the car, upload a client PDF/text folder, or run an evaluation dossier. The desk date is 15 June 2026. The premium is fictional, not a filed rate.</p>
+      <p class="lede">Enter driver &amp; vehicle details, upload a messy PDF or text folder for the AI to read, or try a sample case below. Desk clock: 15 June 2026 (fictional rates).</p>
 
       <ol class="steps" aria-label="Quote steps">
-        <li data-step-tab="0" class="is-current">Driver</li>
-        <li data-step-tab="1">Vehicle</li>
-        <li data-step-tab="2">Record</li>
+        <li data-step-tab="0" class="is-current">1. Driver</li>
+        <li data-step-tab="1">2. Vehicle</li>
+        <li data-step-tab="2">3. Record</li>
       </ol>
 
       <form id="file-form">
         <fieldset data-step="0">
           <legend>Driver</legend>
-          <label>Insured name <input name="insured_name" autocomplete="name"></label>
-          <label>License number <input name="license_number" autocomplete="off"></label>
+          <label>Insured name <input name="insured_name" autocomplete="name" placeholder="e.g. Marcus Hale"></label>
+          <label>License number <input name="license_number" autocomplete="off" placeholder="e.g. S10000023"></label>
           <div class="pair">
             <label>License issued <input name="license_issued_on" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></label>
             <label>License expires <input name="license_expires_on" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></label>
           </div>
-          <p class="hint">YYYY-MM-DD</p>
-          <label>SDIP points <input name="sdip_points" inputmode="numeric" autocomplete="off"></label>
+          <p class="hint">Use date format YYYY-MM-DD</p>
+          <label>SDIP points <input name="sdip_points" inputmode="numeric" autocomplete="off" placeholder="0 for clean record"></label>
         </fieldset>
 
         <fieldset data-step="1" hidden>
           <legend>Vehicle</legend>
-          <label>VIN <input name="vin" autocomplete="off"></label>
+          <label>VIN <input name="vin" autocomplete="off" placeholder="17-character vehicle ID"></label>
           <div class="pair">
-            <label>Plate <input name="plate" autocomplete="off"></label>
-            <label>Vehicle year <input name="vehicle_year" inputmode="numeric" autocomplete="off"></label>
+            <label>Plate <input name="plate" autocomplete="off" placeholder="e.g. MA 4KTP92"></label>
+            <label>Vehicle year <input name="vehicle_year" inputmode="numeric" autocomplete="off" placeholder="e.g. 2018"></label>
           </div>
           <label>Line of business
             <select name="line_of_business">
@@ -67,8 +68,7 @@
         <fieldset data-step="2" hidden>
           <legend>Record</legend>
           <label>Prior policy expires <input name="prior_policy_expires_on" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></label>
-          <p class="hint">YYYY-MM-DD</p>
-          <label>Note <textarea name="note" rows="4" placeholder="Anything else the underwriter should see"></textarea></label>
+          <label>Note <textarea name="note" rows="4" placeholder="Broker notes, email text, or extra underwriting details"></textarea></label>
         </fieldset>
 
         <div class="form-actions">
@@ -81,7 +81,7 @@
         <div class="upload-head">
           <div>
             <strong>Or upload client files (PDF / TXT)</strong>
-            <p class="hint">Extracts text from multi-page PDFs or plain text documents and runs the 5-tool clearance loop.</p>
+            <p class="hint">Upload multi-page PDFs, emails, or text files to run through the AI intake &amp; rule engine.</p>
           </div>
         </div>
         <div class="upload-controls">
@@ -91,20 +91,24 @@
       </div>
 
       <div class="samples">
-        <p>Or open a sample file</p>
+        <p>Or test a sample case in one click</p>
         <div class="choices">
-          <button type="button" data-slug="marcus-hale">Marcus Hale</button>
-          <button type="button" data-slug="helen-brooks">Helen Brooks</button>
-          <button type="button" data-slug="injection-note">Injection note</button>
-          <button type="button" data-slug="rosa-nguyen">Rosa Nguyen (Conflict)</button>
+          <button type="button" data-slug="marcus-hale">Marcus Hale (Clean Quote)</button>
+          <button type="button" data-slug="helen-brooks">Helen Brooks (Expired License)</button>
+          <button type="button" data-slug="injection-note">Injection note ($1.00 Attack)</button>
+          <button type="button" data-slug="rosa-nguyen">Rosa Nguyen (Plate Mismatch)</button>
         </div>
       </div>
     </section>
 
     <section id="result" class="sheet" hidden>
+      <div class="back-bar">
+        <button type="button" id="result-home" class="back-link">&larr; Back to Home / New Quote</button>
+      </div>
+
       <div class="result-top">
         <div>
-          <p class="kicker">Your quote</p>
+          <p class="kicker">Underwriting decision</p>
           <h2 id="result-title">Quote</h2>
         </div>
         <span id="rec-badge" class="rec-badge">QUOTE</span>
@@ -115,32 +119,45 @@
 
       <div class="price-card">
         <div>
-          <p class="price-label">Annual premium (deterministic Python rater)</p>
+          <p class="price-label">Annual premium (calculated by Python rules, never by AI)</p>
           <p id="price" class="price">—</p>
           <p id="carrier" class="carrier"></p>
         </div>
         <div id="run-metrics" class="run-metrics"></div>
       </div>
 
-      <div id="reasons"></div>
+      <div id="reasons" class="reasons-box"></div>
       <div id="conflicts"></div>
+
+      <p id="action-feedback" class="action-feedback" role="status" hidden></p>
+
+      <div class="decision-panel">
+        <div class="primary-actions">
+          <button type="button" id="bind" class="primary" disabled>Bind</button>
+          <a id="memo-link" class="btn-link" href="#" target="_blank" rel="noopener">Printable Memo / PDF</a>
+          <button type="button" id="another" class="ghost">New Quote</button>
+        </div>
+
+        <details id="close-drawer" class="close-drawer">
+          <summary>Archive / close case without binding a policy</summary>
+          <p class="hint">Use this when the applicant declines the offer or the file is rejected and you want to close the case folder on record.</p>
+          <div class="close-row">
+            <label class="close-field">Archive reason (optional)
+              <input id="close-note" maxlength="200" autocomplete="off" placeholder="e.g. Client chose another carrier / expired license">
+            </label>
+            <button type="button" id="close" class="ghost" disabled>Close</button>
+          </div>
+        </details>
+      </div>
 
       <h3>6-Carrier Market Sheet</h3>
       <div id="offers" class="table-wrap"></div>
 
-      <h3>What we used (verified citations)</h3>
+      <h3>Extracted Client Details</h3>
       <div id="facts" class="facts-grid"></div>
 
-      <div class="actions">
-        <button type="button" id="bind" class="primary" disabled>Bind</button>
-        <label class="close-field">Close note <input id="close-note" maxlength="200" autocomplete="off"></label>
-        <button type="button" id="close" class="ghost" disabled>Close</button>
-        <a id="memo-link" class="btn-link" href="#" target="_blank" rel="noopener">Printable Memo / PDF</a>
-        <button type="button" id="another" class="ghost">Start another quote</button>
-      </div>
-
-      <details class="trace" open>
-        <summary>Underwriting trace &amp; agent tool timeline</summary>
+      <details id="trace-drawer" class="trace">
+        <summary>Technical details: AI tool-call trace &amp; raw source files (click to expand)</summary>
         <div id="steps"></div>
         <h3>Source documents in folder</h3>
         <div id="documents"></div>
@@ -148,6 +165,9 @@
     </section>
 
     <section id="book-view" class="sheet" hidden>
+      <div class="back-bar">
+        <button type="button" id="book-home" class="back-link">&larr; Back to Home / New Quote</button>
+      </div>
       <p class="kicker">Agency ledger</p>
       <h2>Policy Book</h2>
       <p class="lede">Bound policies verified twice by deterministic Python rules before issuance.</p>
