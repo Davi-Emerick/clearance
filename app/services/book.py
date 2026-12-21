@@ -83,6 +83,39 @@ def close_case(conn: sqlite3.Connection, case_id: str, note: str) -> dict:
     return {"id": case_id, "status": "closed", "note": cleaned}
 
 
+def list_policies(conn: sqlite3.Connection, limit: int = 50) -> dict:
+    capped = max(1, min(int(limit), 200))
+    rows = conn.execute(
+        """
+        SELECT id, case_id, insured_name, effective_on, expires_on, premium, carrier, bound_at
+        FROM policies
+        ORDER BY rowid DESC
+        LIMIT ?
+        """,
+        (capped,),
+    ).fetchall()
+    totals = conn.execute(
+        "SELECT COUNT(*) AS count, COALESCE(SUM(premium), 0.0) AS total_premium FROM policies",
+    ).fetchone()
+    return {
+        "count": int(totals["count"]),
+        "total_premium": round(float(totals["total_premium"]), 2),
+        "policies": [
+            {
+                "id": row["id"],
+                "case_id": row["case_id"],
+                "insured_name": row["insured_name"],
+                "effective_on": row["effective_on"],
+                "expires_on": row["expires_on"],
+                "premium": row["premium"],
+                "carrier": row["carrier"],
+                "bound_at": row["bound_at"],
+            }
+            for row in rows
+        ],
+    }
+
+
 def policy_for_case(conn: sqlite3.Connection, case_id: str) -> dict | None:
     row = conn.execute(
         """

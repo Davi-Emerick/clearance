@@ -171,6 +171,121 @@ def present(conn: sqlite3.Connection, case_id: str) -> dict:
     return view
 
 
+def market_sheet(conn: sqlite3.Connection, case_id: str, today: date) -> dict:
+    cases.require_case(conn, case_id)
+    run_id = _latest_completed_run(conn, case_id)
+    if run_id is None:
+        return {"case_id": case_id, "offers": [], "best": None}
+    sheet = shop(_domain_facts(conn, run_id), today)
+    best = None
+    if sheet.best is not None:
+        best = {
+            "carrier": sheet.best.carrier,
+            "premium": sheet.best.premium,
+            "status": sheet.best.status,
+            "reason": sheet.best.reason,
+        }
+    return {
+        "case_id": case_id,
+        "best": best,
+        "offers": [
+            {
+                "carrier": offer.carrier,
+                "premium": offer.premium,
+                "status": offer.status,
+                "reason": offer.reason,
+            }
+            for offer in sheet.offers
+        ],
+    }
+
+
+def render_memo_html(conn: sqlite3.Connection, case_id: str, today: date) -> str:
+    import html
+
+    folder = present(conn, case_id)
+    market = market_sheet(conn, case_id, today)
+    memo = folder.get("memo")
+    policy = folder.get("policy")
+    esc = lambda v: html.escape(str(v if v is not None else ""))
+
+    rec = esc((memo or {}).get("recommendation", "unreviewed")).upper()
+    carrier = esc((memo or {}).get("carrier") or "No carrier selected")
+    premium_val = (memo or {}).get("premium")
+    premium_str = f"${float(premium_val):,.2f}" if premium_val is not None else "—"
+
+    facts_rows = "".join(
+        f"<tr><td><strong>{esc(f['name'])}</strong></td><td>{esc(f['value'])}</td><td><code>{esc(f['quote'])}</code></td></tr>"
+        for f in (folder.get("facts") or [])
+    ) or "<tr><td colspan='3'>No cited facts recorded.</td></tr>"
+
+    offers_rows = "".join(
+        f"<tr><td>{esc(o['carrier'])}</td><td>{esc(o['status'])}</td>"
+        f"<td>{'$' + format(float(o['premium']), ',.2f') if o['premium'] is not None else '—'}</td>"
+        f"<td>{esc(o['reason'] or '')}</td></tr>"
+        for o in (market.get("offers") or [])
+    ) or "<tr><td colspan='4'>No carrier offers evaluated.</td></tr>"
+
+    reasons_html = "".join(f"<li>{esc(r)}</li>" for r in ((memo or {}).get("reasons") or []))
+    missing_list = (memo or {}).get("missing") or []
+    if missing_list:
+        reasons_html += f"<li><strong>Missing fields:</strong> {esc(', '.join(missing_list))}</li>"
+
+    policy_block = ""
+    if policy:
+        policy_block = (
+            f"<section class='box bound'><h2>Bound Policy Binder</h2>"
+            f"<p><strong>Policy ID:</strong> {esc(policy['id'])} &nbsp;|&nbsp; "
+            f"<strong>Insured:</strong> {esc(policy['insured_name'])}</p>"
+            f"<p><strong>Carrier:</strong> {esc(policy['carrier'])} &nbsp;|&nbsp; "
+            f"<strong>Annual Premium:</strong> ${float(policy['premium']):,.2f}</p>"
+            f"<p><strong>Effective:</strong> {esc(policy['effective_on'])} &nbsp;|&nbsp; "
+            f"<strong>Expires (not covered):</strong> {esc(policy['expires_on'])}</p></section>"
+        )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clearance Underwriting Memo — {esc(case_id[:8])}</title>
+<style>
+  body {{ font-family: "Segoe UI", Arial, sans-serif; color: #142033; max-width: 820px; margin: 28px auto; padding: 0 20px; line-height: 1.5; }}
+  header {{ display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #0d2744; padding-bottom: 12px; margin-bottom: 20px; }}
+  h1 {{ font-size: 22px; margin: 0; }}
+  h2 {{ font-size: 16px; margin: 22px 0 8px; text-transform: uppercase; letter-spacing: 0.04em; color: #0d2744; }}
+  .badge {{ display: inline-block; padding: 4px 10px; border-radius: 999px; background: #e5efff; color: #0e3f86; font-weight: 700; font-size: 13px; }}
+  .box {{ border: 1px solid #d5deea; border-radius: 10px; padding: 14px 18px; background: #f8fafd; margin-bottom: 16px; }}
+  .bound {{ background: #eefaf3; border-color: #9fd8b8; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }}
+  th, td {{ text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }}
+  th {{ background: #f1f5f9; font-weight: 650; }}
+  code {{ font-family: Consolas, monospace; font-size: 12px; color: #334155; }}
+  .toolbar {{ margin-bottom: 16px; }}
+  .toolbar button {{ padding: 8px 14px; border-radius: 6px; border: 1px solid #1456b8; background: #1456b8; color: #fff; font-weight: 600; cursor: pointer; }}
+  footer {{ margin-top: 28px; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 10px; }}
+  @media print {{ .toolbar {{ display: none; }} body {{ margin: 0; }} }}
+</style>
+</head>
+<body>
+  <div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button></div>
+  <header>
+    <div><h1>CLEARANCE — Underwriting Memo</h1><div>Case <code>{esc(case_id)}</code> &middot; Desk Date {esc(today.isoformat())}</div></div>
+    <span class="badge">{rec}</span>
+  </header>
+  {policy_block}
+  <section class="box">
+    <strong>Selected Carrier:</strong> {carrier} &nbsp;|&nbsp; <strong>Rater Annual Premium:</strong> {premium_str}
+    <ul>{reasons_html or "<li>Evaluated by deterministic Python underwriting rules.</li>"}</ul>
+  </section>
+  <h2>6-Carrier Market Sheet</h2>
+  <table><thead><tr><th>Carrier</th><th>Status</th><th>Annual Premium</th><th>Underwriting Note</th></tr></thead><tbody>{offers_rows}</tbody></table>
+  <h2>Verified Fact Citations</h2>
+  <table><thead><tr><th>Field</th><th>Value</th><th>Exact Document Citation</th></tr></thead><tbody>{facts_rows}</tbody></table>
+  <footer>Fictional personal-lines clearance desk. Rates, carriers, and applicant documents are synthetic demonstration data.</footer>
+</body>
+</html>"""
+
+
 def _parse_fact(conn: sqlite3.Connection, case_id: str, item: Mapping[str, str]) -> Fact:
     name = str(item.get("name", "")).strip()
     value = str(item.get("value", "")).strip()

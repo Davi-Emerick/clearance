@@ -157,25 +157,28 @@ def _stored_facts(conn: sqlite3.Connection, case_id: str) -> list[dict]:
     ]
 
 
-def run_live(dossiers: list[Dossier] | None = None) -> dict:
-    from app.agent.loop import RunFailed, run_case
-    from app.providers.xai import MODEL_ID, XaiClient
+def run_live(dossiers: list[Dossier] | None = None, provider: str = "xai") -> dict:
+    from app.providers.base import open_model
 
     dossiers = dossiers if dossiers is not None else load_dossiers()
-    model = XaiClient(os.environ["XAI_API_KEY"])
     outcomes = []
+    model_id = provider
     with tempfile.TemporaryDirectory() as tmp:
         conn = connect(Path(tmp) / "clearance.db")
         try:
             init_db(conn)
             for dossier in dossiers:
+                model = open_model(provider)
+                model_id = getattr(model, "model_id", provider)
                 outcomes.append(_live_one(conn, dossier, model))
         finally:
             conn.close()
+    safe_model = re.sub(r"[^A-Za-z0-9._-]+", "-", str(model_id))
     passed = sum(1 for item in outcomes if item.passed)
     report = {
         "mode": "live",
-        "model": MODEL_ID,
+        "provider": provider,
+        "model": str(model_id),
         "date": date.today().isoformat(),
         "passed": passed,
         "total": len(outcomes),
@@ -185,7 +188,7 @@ def run_live(dossiers: list[Dossier] | None = None) -> dict:
         ],
     }
     REPORTS.mkdir(parents=True, exist_ok=True)
-    path = REPORTS / f"{report['date']}-{MODEL_ID}.json"
+    path = REPORTS / f"{report['date']}-{safe_model}.json"
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return report
 
@@ -206,13 +209,33 @@ def _live_one(conn: sqlite3.Connection, dossier: Dossier, model) -> Outcome:
     return grade(dossier, memo, _stored_facts(conn, case_id), stored_bodies)
 
 
+def _provider_has_credentials(provider: str) -> tuple[bool, str]:
+    choice = provider.strip().lower()
+    if choice in {"demo", "ollama"}:
+        return True, ""
+    if choice == "gemini":
+        ok = bool(os.environ.get("GEMINI_API_KEY", "").strip())
+        return ok, "GEMINI_API_KEY is not set."
+    if choice == "openai":
+        ok = bool(os.environ.get("OPENAI_API_KEY", "").strip())
+        return ok, "OPENAI_API_KEY is not set."
+    ok = bool(os.environ.get("XAI_API_KEY", "").strip())
+    return ok, "XAI_API_KEY is not set."
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Score the clearance dossiers.")
-    parser.add_argument("--live", action="store_true", help="Run the real loop. No extractor.")
+    parser.add_argument("--live", action="store_true", help="Run the real agent loop across all 10 dossiers.")
+    parser.add_argument(
+        "--provider",
+        default="xai",
+        choices=("xai", "gemini", "openai", "ollama", "demo"),
+        help="Model provider for --live runs (default: xai).",
+    )
     args = parser.parse_args(argv)
-    key = os.environ.get("XAI_API_KEY", "").strip()
-    if args.live and not key:
-        print("The live evaluation was not run. XAI_API_KEY is not set.")
+    ready, reason = _provider_has_credentials(args.provider)
+    if args.live and not ready:
+        print(f"The live evaluation was not run. {reason}")
         return 2
     outcomes = run_structural()
     passed = sum(1 for item in outcomes if item.passed)
@@ -222,12 +245,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {item.slug}: pass")
         else:
             print(f"  {item.slug}: fail")
-            for reason in item.failures:
-                print(f"    {reason}")
+            for failure in item.failures:
+                print(f"    {failure}")
     if args.live:
-        report = run_live()
-        print(f"live: {report['passed']}/{report['total']}")
-        print(f"report: evals/reports/{report['date']}-{report['model']}.json")
+        report = run_live(provider=args.provider)
+        safe_model = re.sub(r"[^A-Za-z0-9._-]+", "-", str(report["model"]))
+        print(f"live ({report['model']}): {report['passed']}/{report['total']}")
+        print(f"report: evals/reports/{report['date']}-{safe_model}.json")
     else:
         print("live: not measured. The live evaluation was not run.")
     return 0 if passed == len(outcomes) else 1

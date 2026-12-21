@@ -42,6 +42,17 @@ def read_run(conn: sqlite3.Connection, run_id: str) -> dict:
         """,
         (run_id,),
     ).fetchall()
+    parsed_steps = [
+        {
+            "position": step["position"],
+            "kind": step["kind"],
+            "name": step["name"],
+            "request": json.loads(step["request_json"]),
+            "response": json.loads(step["response_json"]),
+            "latency_ms": step["latency_ms"],
+        }
+        for step in steps
+    ]
     return {
         "id": row["id"],
         "case_id": row["case_id"],
@@ -50,17 +61,48 @@ def read_run(conn: sqlite3.Connection, run_id: str) -> dict:
         "status": row["status"],
         "started_at": row["started_at"],
         "finished_at": row["finished_at"],
-        "steps": [
-            {
-                "position": step["position"],
-                "kind": step["kind"],
-                "name": step["name"],
-                "request": json.loads(step["request_json"]),
-                "response": json.loads(step["response_json"]),
-                "latency_ms": step["latency_ms"],
-            }
-            for step in steps
-        ],
+        "steps": parsed_steps,
+        "summary": _summarize_steps(parsed_steps),
+    }
+
+
+def _summarize_steps(steps: list[dict]) -> dict:
+    total_latency_ms = 0
+    model_calls = 0
+    tool_calls = 0
+    total_tokens = 0
+    guardrail_rejections = 0
+    price_overrides_blocked = 0
+    for step in steps:
+        total_latency_ms += int(step.get("latency_ms") or 0)
+        resp = step.get("response")
+        req = step.get("request")
+        if step["kind"] == "model":
+            model_calls += 1
+            if isinstance(resp, dict) and resp.get("token_count"):
+                total_tokens += int(resp["token_count"])
+        elif step["kind"] == "tool":
+            tool_calls += 1
+            if isinstance(resp, dict) and resp.get("error"):
+                guardrail_rejections += 1
+            if (
+                step["name"] == "submit_memo"
+                and isinstance(req, dict)
+                and isinstance(resp, dict)
+                and resp.get("accepted")
+            ):
+                req_price = req.get("premium")
+                saved_price = resp.get("premium")
+                if req_price is not None and req_price != saved_price:
+                    price_overrides_blocked += 1
+    return {
+        "total_latency_ms": total_latency_ms,
+        "model_calls": model_calls,
+        "tool_calls": tool_calls,
+        "budget_limit": BUDGET,
+        "total_tokens": total_tokens,
+        "guardrail_rejections": guardrail_rejections,
+        "price_overrides_blocked": price_overrides_blocked,
     }
 
 

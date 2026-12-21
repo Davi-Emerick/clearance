@@ -25,3 +25,6 @@ jobs:
 
       - name: Run tests
         run: python -m pytest
+
+      - name: Run structural evaluations
+        run: python -m evals.run_eval

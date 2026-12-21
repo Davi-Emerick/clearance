@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: clearance-desk
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: CLEARANCE_MODEL
+        value: fake

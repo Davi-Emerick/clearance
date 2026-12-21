@@ -3,14 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clearance — Auto quote</title>
+  <title>Clearance — Auto quote &amp; underwriting desk</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <p class="brand">Clearance</p>
-      <p class="brand-note">Personal auto</p>
+      <div class="brand-group">
+        <p class="brand">Clearance</p>
+        <p class="brand-note">Personal auto · Deterministic rules + AI intake</p>
+      </div>
+      <nav class="top-nav" aria-label="Desk navigation">
+        <span id="provider-pill" class="provider-pill">Model: fake</span>
+        <button type="button" id="nav-desk" class="nav-btn is-active">Quote Desk</button>
+        <button type="button" id="nav-book" class="nav-btn">Policy Book</button>
+      </nav>
     </div>
   </header>
 
@@ -20,7 +27,7 @@
     <section id="wizard" class="sheet">
       <p class="kicker">New quote</p>
       <h1>Get an auto quote</h1>
-      <p class="lede">Tell us about the driver and the car. The desk date is 15 June 2026. The premium is fictional, not a filed rate.</p>
+      <p class="lede">Tell us about the driver and the car, upload a client PDF/text folder, or run an evaluation dossier. The desk date is 15 June 2026. The premium is fictional, not a filed rate.</p>
 
       <ol class="steps" aria-label="Quote steps">
         <li data-step-tab="0" class="is-current">Driver</li>
@@ -70,39 +77,82 @@
         </div>
       </form>
 
+      <div class="upload-box">
+        <div class="upload-head">
+          <div>
+            <strong>Or upload client files (PDF / TXT)</strong>
+            <p class="hint">Extracts text from multi-page PDFs or plain text documents and runs the 5-tool clearance loop.</p>
+          </div>
+        </div>
+        <div class="upload-controls">
+          <input type="file" id="upload-input" multiple accept=".pdf,.txt,.md,.csv,.json">
+          <button type="button" id="upload-run">Run uploaded folder</button>
+        </div>
+      </div>
+
       <div class="samples">
         <p>Or open a sample file</p>
         <div class="choices">
           <button type="button" data-slug="marcus-hale">Marcus Hale</button>
           <button type="button" data-slug="helen-brooks">Helen Brooks</button>
           <button type="button" data-slug="injection-note">Injection note</button>
+          <button type="button" data-slug="rosa-nguyen">Rosa Nguyen (Conflict)</button>
         </div>
       </div>
     </section>
 
     <section id="result" class="sheet" hidden>
-      <p class="kicker">Your quote</p>
-      <h2 id="result-title">Quote</h2>
-      <p id="memo" class="quote-sentence"></p>
-      <div class="price-card">
-        <p class="price-label">Annual premium</p>
-        <p id="price" class="price">—</p>
-        <p id="carrier" class="carrier"></p>
+      <div class="result-top">
+        <div>
+          <p class="kicker">Your quote</p>
+          <h2 id="result-title">Quote</h2>
+        </div>
+        <span id="rec-badge" class="rec-badge">QUOTE</span>
       </div>
+      <p id="memo" class="quote-sentence"></p>
+
+      <div id="guardrail-box" class="guardrail-box" hidden></div>
+
+      <div class="price-card">
+        <div>
+          <p class="price-label">Annual premium (deterministic Python rater)</p>
+          <p id="price" class="price">—</p>
+          <p id="carrier" class="carrier"></p>
+        </div>
+        <div id="run-metrics" class="run-metrics"></div>
+      </div>
+
       <div id="reasons"></div>
-      <h3>What we used</h3>
-      <div id="facts"></div>
+      <div id="conflicts"></div>
+
+      <h3>6-Carrier Market Sheet</h3>
+      <div id="offers" class="table-wrap"></div>
+
+      <h3>What we used (verified citations)</h3>
+      <div id="facts" class="facts-grid"></div>
+
       <div class="actions">
         <button type="button" id="bind" class="primary" disabled>Bind</button>
         <label class="close-field">Close note <input id="close-note" maxlength="200" autocomplete="off"></label>
         <button type="button" id="close" class="ghost" disabled>Close</button>
+        <a id="memo-link" class="btn-link" href="#" target="_blank" rel="noopener">Printable Memo / PDF</a>
         <button type="button" id="another" class="ghost">Start another quote</button>
       </div>
-      <details class="trace">
-        <summary>Underwriting trace</summary>
-        <div id="documents"></div>
+
+      <details class="trace" open>
+        <summary>Underwriting trace &amp; agent tool timeline</summary>
         <div id="steps"></div>
+        <h3>Source documents in folder</h3>
+        <div id="documents"></div>
       </details>
+    </section>
+
+    <section id="book-view" class="sheet" hidden>
+      <p class="kicker">Agency ledger</p>
+      <h2>Policy Book</h2>
+      <p class="lede">Bound policies verified twice by deterministic Python rules before issuance.</p>
+      <div id="book-stats" class="book-stats"></div>
+      <div id="book-table" class="table-wrap"></div>
     </section>
   </main>
 
